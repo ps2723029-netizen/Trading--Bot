@@ -1,0 +1,45 @@
+name: Trade Alert Agents
+
+on:
+  schedule:
+    # हर 5 मिनट, सोम-शुक्र, 8:30 से 15:55 IST के बीच (UTC में 03:00-10:25)
+    - cron: "*/5 3-9 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Test mode (मार्केट बंद हो तब भी रिपोर्ट भेजो)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trade-alert
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Run agents
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ "${{ github.event.inputs.test }}" = "true" ]; then
+            python main.py --test
+          else
+            python main.py
+          fi
